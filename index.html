@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>벽돌깨기 | PIXEL CLUB</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f7f7ff;background:radial-gradient(ellipse at center,#201b46,transparent 72%),radial-gradient(#292544 1px,transparent 1px) 0 0/26px 26px,#09091a;font:bold 16px Arial,'Malgun Gothic',sans-serif;min-height:100dvh;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+main{width:min(94vw,105dvh,1400px);container-type:inline-size;padding:8px 0}
+header,nav,footer,.brand{display:flex;align-items:center;gap:1cqw}
+header{justify-content:space-between;margin-bottom:1.6cqw}
+.brand{font:1000 2.8cqw monospace;letter-spacing:.09em}
+svg{width:4.8cqw;fill:#50ffca}
+button{cursor:pointer;color:inherit;background:#1d1c39;border:2px solid #47456c;font:inherit;font-size:max(12px,1.65cqw);padding:.65em 1em;border-radius:6px;touch-action:manipulation}
+button:hover,button:focus-visible{border-color:#64ffdf}
+button:disabled{opacity:.55;cursor:default}
+#sound:before{content:"";display:inline-block;width:.6em;height:.6em;margin-right:.6em;background:#9493af}
+#sound[aria-pressed=true]:before{background:#50ffca}
+section{display:grid;grid-template-columns:repeat(4,1fr);background:#17162f;border:2px solid #3b3861;border-bottom:none;border-radius:10px 10px 0 0;padding:1.25cqw 0;text-align:center;font-size:max(12px,1.6cqw);color:#bfbddc}
+section div+div{border-left:1px solid #393659}
+b{display:block;font:900 3.35cqw/1.2 monospace;letter-spacing:.05em;color:#56f8ff;margin-top:.35cqw}
+#best{color:#ffe166}#level{color:#fff}#life{color:#ff5982}
+article{position:relative;border:3px solid #6561aa;border-radius:0 0 9px 9px;overflow:hidden;background:#080922;box-shadow:0 12px 40px #0005;touch-action:none}
+canvas{display:block;width:100%}
+aside{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#08091dcc;text-align:center}
+aside[hidden]{display:none}
+aside.start{background:none;top:32%;bottom:13%}
+small{font:900 1.8cqw monospace;color:#6bffdc;letter-spacing:.28em}
+h1{font-size:7.8cqw;letter-spacing:.05em;line-height:1.12;margin:1cqw 0 2cqw;text-shadow:0 .48cqw #8c61ff,0 .93cqw #452587}
+p{margin:0 0 2cqw;font-size:2cqw;color:#d5d4f3}
+#go{background:#ffdf59;color:#201738;border:0;border-radius:2px;box-shadow:0 .65cqw #d88632;font-size:2.5cqw;padding:.55em 2em;font-weight:1000}
+#go:hover{background:#fff190}#go:active{transform:translateY(3px)}
+footer{justify-content:center;gap:4cqw;font-size:max(12px,1.7cqw);margin-top:1.7cqw;color:#b6b3da}
+strong{color:white}.touch{display:none}
+@media(pointer:coarse),(max-width:650px){.touch{display:inline}.keys{display:none}}
+@media(max-aspect-ratio:4/5){
+main{width:min(96vw,58dvh)}
+header{margin-bottom:3cqw}.brand{font-size:4cqw}svg{width:7cqw}
+section{padding:2.6cqw 0}b{font-size:5.3cqw;margin-top:1cqw}
+small{font-size:3.3cqw}h1{font-size:11.5cqw;margin:3cqw 0 4cqw}
+p{font-size:3.7cqw;margin-bottom:5cqw}#go{font-size:4.8cqw;box-shadow:0 1.2cqw #d88632}
+footer{margin-top:3cqw}
+}
+@media(max-height:500px) and (orientation:landscape){main{width:104dvh}footer{display:none}button{padding:.35em .7em}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 13 9" aria-hidden="true"><path fill-rule="evenodd" d="M2 0h2v2h5V0h2v2H10v1h2v1h1v4h-2V6h-1v2h1v1H8V7H5v2H2V8h1V6H2v2H0V4h1V3h2V2H2zM3 4v1h2V4zm5 0v1h2V4z"/></svg>PIXEL CLUB</div>
+<nav><button id="sound" aria-pressed="false">소리 켜기</button><button id="pause" disabled>Ⅱ 일시정지</button></nav></header>
+<section><div>점수<b id="score"></b></div><div>최고 점수<b id="best"></b></div><div>단계<b id="level"></b></div><div>목숨<b id="life"></b></div></section>
+<article>
+<canvas width="800" height="560" aria-label="벽돌깨기 게임판"></canvas>
+<aside class="start" aria-live="polite"><small></small><h1></h1><p></p><button id="go"></button></aside>
+</article>
+<footer><span class="keys"><strong>← →</strong> 또는 <strong>마우스</strong>로 이동</span><span class="keys"><strong>스페이스</strong> 일시정지 · 계속</span><span class="touch">게임판 어디서나 <strong>손가락을 좌우로</strong> 밀어 이동</span></footer>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d'),panel=$('aside'),go=$('#go'),pauseBtn=$('#pause'),sound=$('#sound');
+const colors=['#ff527d','#ff9149','#ffdc52','#42e7a4','#41ccff','#a382ff'],key='pixelClub.brick.v1';
+let H,Y,x,y,vx,vy,pad,target,bricks,particles=[],state='start',stage=1,points=0,lives=3,record=0,enabled=false,audio,left=false,right=false;
+try{record=Number(localStorage.getItem(key))||0}catch{}
+function hud(){
+ $('#score').textContent=String(points).padStart(5,'0');
+ $('#best').textContent=String(record).padStart(5,'0');
+ $('#level').textContent=stage+' / 3';
+ $('#life').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives)
+}
+function beep(f,d=.065){
+ if(!enabled||!audio)return;
+ const o=audio.createOscillator(),g=audio.createGain();
+ o.type='square';o.frequency.value=f;o.connect(g);g.connect(audio.destination);
+ g.gain.value=.04;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+d);o.start();o.stop(audio.currentTime+d)
+}
+sound.textContent='소리 켜기';
+sound.onclick=()=>{
+ if(!enabled){try{audio??=new AudioContext();audio.resume()}catch{sound.textContent='소리 지원 안 됨';return}}
+ enabled=!enabled;sound.setAttribute('aria-pressed',enabled);sound.textContent=enabled?'소리 끄기':'소리 켜기';beep(660);sound.blur()
+};
+function screen(s){
+ state=s;hud();left=right=false;panel.hidden=s==='play';panel.className=s;
+ pauseBtn.disabled=!['play','paused'].includes(s);pauseBtn.textContent=s==='paused'?'▶ 계속':'Ⅱ 일시정지';
+ if(panel.hidden)return;
+ const data={
+ start:['★  ARCADE  01  ★','벽돌깨기','공을 튕겨 3단계까지 도전하세요','게임 시작'],
+ paused:['PAUSE','일시정지','현재 점수 '+points+'점','계속하기'],
+ miss:['TRY AGAIN','남은 목숨 '+lives+'개','다시 공을 튕겨 보세요','공 발사'],
+ next:['STAGE '+stage,stage+'단계','공이 조금 더 빨라져요','다음 단계 시작'],
+ lost:['GAME OVER','게임 오버','최종 점수 '+points+'점','다시 하기'],
+ won:['ALL CLEAR','모두 클리어!','최종 점수 '+points+'점','다시 하기']
+ }[s];
+ $('small').textContent=data[0];$('h1').textContent=data[1];$('p').textContent=data[2];go.textContent='▶ '+data[3]
+}
+const speed=()=> (345+45*(stage-1))*(H>600?1.28:1);
+function serve(){
+ pad=target=x=400;y=Y-12;vx=speed()*.46;vy=-speed()*Math.sqrt(1-.46**2);particles=[]
+}
+function layout(){
+ const tall=matchMedia('(max-aspect-ratio:4/5)').matches,old=H;
+ H=canvas.height=tall?1080:560;Y=H-(tall?106:38);
+ if(old&&old!==H){y=Math.min(Y-11,y*H/old);let k=speed()/Math.hypot(vx,vy);vx*=k;vy*=k;if(state==='play')screen('paused')}
+ if(!old||state==='start')serve();
+ else if(['miss','next'].includes(state))serve();
+ if(bricks)bricks.forEach(position)
+}
+function position(b){
+ const tall=H>600;b.x=22+b.i*76;b.y=(tall?60:24)+b.j*(tall?42:25);b.h=tall?34:20
+}
+function rack(){
+ bricks=[];
+ for(let j=0;j<6;j++)for(let i=0;i<10;i++){
+ if(stage===2&&(i+j)%5===0||stage===3&&Math.abs(i-4.5)+Math.abs(j-2.5)>5)continue;
+ let b={i,j};position(b);bricks.push(b)
+ }
+ serve()
+}
+function action(){
+ if(state==='play'){screen('paused');return}
+ if(['start','lost','won'].includes(state)){stage=1;lives=3;points=0;rack()}
+ screen('play');beep(440)
+}
+go.onclick=pauseBtn.onclick=action;
+window.onkeydown=e=>{
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)action()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+ e.preventDefault();if(e.key==='ArrowLeft')left=true;else right=true
+ }
+};
+window.onkeyup=e=>{if(e.key==='ArrowLeft')left=false;if(e.key==='ArrowRight')right=false};
+window.onblur=()=>{if(state==='play')screen('paused')};
+document.onvisibilitychange=()=>{if(document.hidden)window.onblur()};
+window.onresize=layout;
+let finger,anchor,origin;
+canvas.onpointerdown=e=>{
+ if(state!=='play')return;
+ canvas.setPointerCapture(e.pointerId);finger=e.pointerId;anchor=e.clientX;origin=pad;
+ if(e.pointerType==='mouse')move(e)
+};
+function move(e){
+ if(state!=='play')return;
+ const r=canvas.getBoundingClientRect();
+ if(e.pointerType==='mouse')target=(e.clientX-r.left)*800/r.width;
+ else if(e.pointerId===finger)target=origin+(e.clientX-anchor)*800/r.width
+}
+canvas.onpointermove=move;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function step(dt){
+ if(left||right)target=pad+(right-left)*650*dt;
+ target=clamp(target,72,728);pad+=clamp(target-pad,-1450*dt,1450*dt);
+ const lastY=y;x+=vx*dt;y+=vy*dt;
+ if(x<10||x>790){x=clamp(x,10,790);vx=-vx;beep(230)}
+ if(y<10){y=10;vy=Math.abs(vy);beep(230)}
+ if(vy>0&&lastY<=Y-10&&y>=Y-10&&Math.abs(x-pad)<=78){
+ let angle=clamp((x-pad)/72,-1,1)*1.13;
+ vx=speed()*Math.sin(angle);vy=-speed()*Math.cos(angle);y=Y-10;beep(330)
+ }
+ if(y>H+10){
+ lives--;beep(110,.38);serve();screen(lives?'miss':'lost');return
+ }
+ for(let i=0;i<bricks.length;i++){
+ let b=bricks[i],dx=x-clamp(x,b.x,b.x+71),dy=y-clamp(y,b.y,b.y+b.h);
+ if(dx*dx+dy*dy>100||dx*vx+dy*vy>=0)continue;
+ if(Math.abs(dy)>=Math.abs(dx))vy=-vy;else vx=-vx;
+ bricks.splice(i,1);points+=10;
+ if(points>record){record=points;try{localStorage.setItem(key,String(record))}catch{}}
+ hud();beep(780-b.j*65);
+ for(let n=0;n<10;n++)particles.push({x,y,u:Math.random()*350-175,v:-Math.random()*240,t:.4,color:colors[b.j]});
+ if(!bricks.length){if(stage===3)screen('won');else{stage++;rack();screen('next')}}
+ break
+ }
+ for(let p of particles){p.x+=p.u*dt;p.y+=p.v*dt;p.v+=850*dt;p.t-=dt}
+ particles=particles.filter(p=>p.t>0)
+}
+function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
+function draw(){
+ c.clearRect(0,0,800,H);
+ for(let i=1;i<135;i++)rect(i*373%799,i*i*17%H,2,2,i%5?'#37365d':'#7776ac');
+ for(let b of bricks){
+ rect(b.x,b.y,71,b.h,colors[b.j]);rect(b.x,b.y,71,4,'#ffffff65');rect(b.x,b.y+b.h-4,71,4,'#240e4755');rect(b.x+67,b.y,4,b.h,'#260e432b')
+ }
+ for(let p of particles)rect(p.x,p.y,5,5,p.color);
+ c.shadowColor='#6affff';c.shadowBlur=14;
+ rect(pad-72,Y,144,17,'#50eaff');rect(pad-57,Y,114,17,'#a59cff');rect(pad-72,Y,144,5,'white');rect(pad-72,Y+14,144,5,'#5443c4');
+ c.shadowColor='#fff';rect(x-7,y-10,14,20,'#fff');rect(x-10,y-7,20,14,'#fff');c.shadowBlur=0
+}
+let prev=0;
+function frame(now){
+ let dt=Math.min(.05,(now-prev)/1000);prev=now;
+ while(dt>0&&state==='play'){let d=Math.min(dt,1/240);step(d);dt-=d}
+ draw();requestAnimationFrame(frame)
+}
+layout();rack();screen('start');requestAnimationFrame(frame)
+</script>
+</html>
+
